@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Weekly Split Plan — BarCraft{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-calendar3 text-success me-2"></i>Weekly Schedule</h2>
+        <p class="text-secondary mb-0">Standing Mon–Sun split. Sets the automatic workout for each day.</p>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-secondary-subtle shadow-sm">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-light"><i class="bi bi-arrow-repeat text-success me-2"></i>Standing Split Grid</span>
+                <span class="badge bg-secondary-subtle text-secondary">Auto-recurs weekly</span>
+            </div>
+            <div class="card-body p-4">
+                <form action="{{ url_for('week_plan') }}" method="POST">
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        {% for day in schedule %}
+                            <div class="week-grid-row d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-2">
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="badge bg-dark-subtle border border-secondary text-light px-3 py-2 fw-bold" style="min-width: 90px;">
+                                        {{ day.name }}
+                                    </span>
+                                    {% if day.index == 0 or day.index == 2 or day.index == 4 %}
+                                        <span class="badge bg-success-subtle text-success small d-none d-sm-inline">Recommended Workout</span>
+                                    {% elif day.index == 6 %}
+                                        <span class="badge bg-info-subtle text-info small d-none d-sm-inline">Rest & Recovery</span>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow-1" style="max-width: 380px;">
+                                    <select name="day_{{ day.index }}" class="form-select bg-dark border-secondary text-light">
+                                        <option value="" {% if not day.current_template_id %}selected{% endif %}>
+                                            💤 Rest Day
+                                        </option>
+                                        <optgroup label="Workout Templates">
+                                            {% for t in templates %}
+                                                <option value="{{ t.id }}" {% if day.current_template_id == t.id %}selected{% endif %}>
+                                                    🏋️ {{ t.name }}
+                                                </option>
+                                            {% endfor %}
+                                        </optgroup>
+                                    </select>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-3 border-top border-secondary-subtle">
+                        <small class="text-secondary">
+                            <i class="bi bi-info-circle me-1"></i>Your dashboard will automatically reflect today's template.
+                        </small>
+                        <button type="submit" class="btn btn-success fw-bold px-4 py-2">
+                            <i class="bi bi-check2-circle me-1"></i> Save Week Plan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

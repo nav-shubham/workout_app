@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Exercise Library — BarCraft{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-journal-bookmark text-success me-2"></i>Exercise Library</h2>
+        <p class="text-secondary mb-0">Master movement inventory for calisthenics progressions</p>
+    </div>
+    <button class="btn btn-success fw-bold rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#addExerciseModal">
+        <i class="bi bi-plus-lg me-1"></i> Add Exercise
+    </button>
+</div>
+
+<!-- Filter and Search Bar -->
+<div class="card mb-4 border-secondary-subtle">
+    <div class="card-body p-3">
+        <form method="GET" action="{{ url_for('library') }}" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-dark-subtle border-secondary"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" class="form-control bg-dark-subtle border-secondary text-light" placeholder="Search exercises..." value="{{ search_query }}">
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <select name="type" class="form-select form-select-sm bg-dark-subtle border-secondary text-light" onchange="this.form.submit()">
+                    <option value="">All Types</option>
+                    <option value="reps" {% if filter_type == 'reps' %}selected{% endif %}>Reps-based</option>
+                    <option value="time" {% if filter_type == 'time' %}selected{% endif %}>Time-based (Hold)</option>
+                    <option value="weighted" {% if filter_type == 'weighted' %}selected{% endif %}>Weighted / Load</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <select name="muscle_group" class="form-select form-select-sm bg-dark-subtle border-secondary text-light" onchange="this.form.submit()">
+                    <option value="">All Muscle Groups</option>
+                    {% for mg in muscle_groups %}
+                        <option value="{{ mg }}" {% if filter_muscle == mg %}selected{% endif %}>{{ mg }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+                {% if filter_type or filter_muscle or search_query %}
+                    <a href="{{ url_for('library') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x"></i></a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Exercise List -->
+<div class="row g-3">
+    {% if exercises %}
+        {% for ex in exercises %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 border-secondary-subtle">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h5 class="card-title fw-bold mb-0 text-light">{{ ex.name }}</h5>
+                            <span class="badge 
+                                {% if ex.type == 'reps' %}bg-primary-subtle text-primary border border-primary-subtle
+                                {% elif ex.type == 'time' %}bg-warning-subtle text-warning border border-warning-subtle
+                                {% else %}bg-info-subtle text-info border border-info-subtle{% endif %}">
+                                {% if ex.type == 'reps' %}<i class="bi bi-arrow-repeat me-1"></i>Reps
+                                {% elif ex.type == 'time' %}<i class="bi bi-stopwatch me-1"></i>Time
+                                {% else %}<i class="bi bi-shield-plus me-1"></i>Weighted{% endif %}
+                            </span>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                <i class="bi bi-tag me-1"></i>{{ ex.muscle_group or 'General' }}
+                            </span>
+                        </div>
+
+                        <p class="card-text text-secondary small flex-grow-1">
+                            {{ ex.notes or 'No notes provided.' }}
+                        </p>
+
+                        <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary-subtle">
+                            <button class="btn btn-outline-secondary btn-sm" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#editExerciseModal{{ ex.id }}">
+                                <i class="bi bi-pencil me-1"></i>Edit
+                            </button>
+                            <form action="{{ url_for('delete_exercise', exercise_id=ex.id) }}" method="POST" onsubmit="return confirm('Delete this exercise? Past sets will also be affected.');">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Edit Modal -->
+                <div class="modal fade" id="editExerciseModal{{ ex.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content bg-dark border border-secondary">
+                            <form action="{{ url_for('edit_exercise', exercise_id=ex.id) }}" method="POST">
+                                <div class="modal-header border-secondary">
+                                    <h5 class="modal-title"><i class="bi bi-pencil text-warning me-2"></i>Edit Exercise</h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Exercise Name</label>
+                                        <input type="text" name="name" class="form-control bg-dark-subtle border-secondary text-light" value="{{ ex.name }}" required>
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label small text-secondary">Type</label>
+                                            <select name="type" class="form-select bg-dark-subtle border-secondary text-light">
+                                                <option value="reps" {% if ex.type == 'reps' %}selected{% endif %}>Reps-based</option>
+                                                <option value="time" {% if ex.type == 'time' %}selected{% endif %}>Time-based</option>
+                                                <option value="weighted" {% if ex.type == 'weighted' %}selected{% endif %}>Weighted / Load</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small text-secondary">Muscle Group</label>
+                                            <input type="text" name="muscle_group" class="form-control bg-dark-subtle border-secondary text-light" value="{{ ex.muscle_group or '' }}" placeholder="Chest, Back, Legs...">
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Form Notes / Cue</label>
+                                        <textarea name="notes" class="form-control bg-dark-subtle border-secondary text-light" rows="3">{{ ex.notes or '' }}</textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer border-secondary">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-success fw-bold">Update</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="col-12">
+            <div class="alert alert-secondary text-center py-5">
+                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                <h5 class="fw-bold">No exercises found</h5>
+                <p class="text-secondary small mb-3">Try adjusting your search/filter or add a new exercise.</p>
+                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addExerciseModal">Add Exercise</button>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Add Exercise Modal -->
+<div class="modal fade" id="addExerciseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark border border-secondary">
+            <form action="{{ url_for('library') }}" method="POST">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title"><i class="bi bi-plus-circle text-success me-2"></i>Add New Movement</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary">Movement Name</label>
+                        <input type="text" name="name" class="form-control bg-dark-subtle border-secondary text-light" placeholder="e.g. Archer Push-ups" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small text-secondary">Tracking Type</label>
+                            <select name="type" class="form-select bg-dark-subtle border-secondary text-light">
+                                <option value="reps" selected>Reps-based</option>
+                                <option value="time">Time-based (hold)</option>
+                                <option value="weighted">Weighted / Optional-load</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-secondary">Muscle Group</label>
+                            <input type="text" name="muscle_group" class="form-control bg-dark-subtle border-secondary text-light" placeholder="e.g. Chest, Back, Core" list="muscleGroupOptions">
+                            <datalist id="muscleGroupOptions">
+                                <option value="Chest">
+                                <option value="Back">
+                                <option value="Legs">
+                                <option value="Shoulders">
+                                <option value="Arms">
+                                <option value="Core">
+                                <option value="Full Body">
+                            </datalist>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary">Technique Notes / Cues</label>
+                        <textarea name="notes" class="form-control bg-dark-subtle border-secondary text-light" rows="3" placeholder="Key form cues, equipment needed..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success fw-bold px-4">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

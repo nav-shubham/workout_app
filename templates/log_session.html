@@ -1,0 +1,466 @@
+{% extends "base.html" %}
+
+{% block title %}Active Session — BarCraft{% endblock %}
+
+{% block head %}
+<style>
+    /* Specific styling for high-intensity mobile workout logging */
+    .session-header {
+        position: sticky;
+        top: 56px;
+        background: #121417;
+        z-index: 1020;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .phase-badge {
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        padding: 0.35rem 0.65rem;
+        border-radius: 9999px;
+    }
+    .set-pill {
+        display: inline-flex;
+        align-items: center;
+        background: #1c2128;
+        border: 1px solid #30363d;
+        border-radius: 20px;
+        padding: 4px 10px;
+        margin-right: 6px;
+        margin-bottom: 6px;
+        font-size: 0.85rem;
+    }
+    .set-pill .delete-set-btn {
+        background: none;
+        border: none;
+        color: #8b949e;
+        padding: 0 0 0 6px;
+        cursor: pointer;
+    }
+    .set-pill .delete-set-btn:hover {
+        color: #f85149;
+    }
+    .quick-diff-btn {
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        background: #1e2229;
+        color: #94a3b8;
+        cursor: pointer;
+    }
+    .quick-diff-btn:hover, .quick-diff-btn.active {
+        background: #334155;
+        color: #fff;
+        border-color: #64748b;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Session Header Bar -->
+<div class="session-header mb-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                    <i class="bi bi-record-circle me-1 animate-pulse"></i> LIVE
+                </span>
+                <h4 class="fw-bold mb-0 text-light">
+                    {{ session.template.name if session.template else "Freestyle Session" }}
+                </h4>
+            </div>
+            <small class="text-secondary">
+                Started: {{ session.date.strftime("%b %d, %H:%M") }}
+                <span id="sessionDuration" class="ms-2 badge bg-dark-subtle text-secondary"></span>
+            </small>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#addExerciseModal">
+                <i class="bi bi-plus-lg me-1"></i> Add Movement
+            </button>
+            <button type="button" class="btn btn-success btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#finishSessionModal">
+                <i class="bi bi-check-lg me-1"></i> Finish
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Three Fixed Blocks: Warmup -> Main -> Finisher -->
+<div class="accordion" id="workoutAccordion">
+
+    {% set section_keys = [
+        ('warmup', 'Warmup Phase', 'badge-warmup', 'card-section-warmup', 'bi-fire', true),
+        ('main', 'Main Workout', 'badge-main', 'card-section-main', 'bi-lightning-charge', false),
+        ('finisher', 'Finisher Phase', 'badge-finisher', 'card-section-finisher', 'bi-flag', false)
+    ] %}
+
+    {% for key, title, badge_class, border_class, icon, default_open in section_keys %}
+        {% set sdata = sections[key] %}
+        <div class="card mb-3 border-secondary-subtle overflow-hidden {{ border_class }}">
+            <div class="card-header p-2 px-3 d-flex justify-content-between align-items-center" 
+                 data-bs-toggle="collapse" 
+                 data-bs-target="#collapse_{{ key }}" 
+                 style="cursor: pointer;">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge {{ badge_class }} phase-badge">
+                        <i class="bi {{ icon }} me-1"></i>{{ title }}
+                    </span>
+                    <span class="small text-secondary fw-semibold">
+                        (<span id="sectionCompletedCount_{{ key }}">{{ sdata.exercises|length }}</span> movements)
+                    </span>
+                </div>
+                <i class="bi bi-chevron-down text-secondary"></i>
+            </div>
+
+            <div id="collapse_{{ key }}" class="collapse {% if default_open or loop.first %}show{% endif %}" data-bs-parent="#workoutAccordion">
+                <div class="card-body p-3 bg-dark">
+                    {% if sdata.exercises %}
+                        <div class="d-flex flex-column gap-3" id="exerciseContainer_{{ key }}">
+                            {% for item in sdata.exercises %}
+                                {% set ex = item.exercise %}
+                                {% set unit = "seconds" if ex.type == "time" else "reps" %}
+                                {% set ex_uid = key ~ "_" ~ ex.id %}
+                                <div class="exercise-card p-3 shadow-sm border-secondary" id="card_{{ ex_uid }}">
+                                    <!-- Exercise Title & Targets -->
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div>
+                                            <h5 class="fw-bold mb-1 text-light">
+                                                {{ ex.name }}
+                                            </h5>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <span class="badge bg-secondary-subtle text-secondary small">
+                                                    Target: {{ item.target_sets }} sets × {{ item.target_reps_or_seconds }} {{ unit }}
+                                                </span>
+                                                {% if ex.notes %}
+                                                    <span class="small text-secondary fst-italic">"{{ ex.notes }}"</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+
+                                        <!-- Progression Prompt / Last Performance -->
+                                        {% if item.last_perf %}
+                                            <div class="progression-callout shadow-sm text-start">
+                                                <i class="bi bi-lightning-auto text-primary"></i>
+                                                <div>
+                                                    <span class="fw-bold">Last time:</span>
+                                                    <span>{{ item.last_perf.sets_display }}</span>
+                                                    <span class="opacity-75">({{ item.last_perf.date }})</span>
+                                                </div>
+                                            </div>
+                                        {% else %}
+                                            <div class="progression-callout text-secondary border-secondary">
+                                                <i class="bi bi-info-circle"></i>
+                                                <span>First time logging this movement!</span>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+
+                                    <!-- Logged Sets List for this Exercise -->
+                                    <div class="logged-sets-container mb-3" id="sets_list_{{ ex_uid }}">
+                                        {% for s in item.sets %}
+                                            <div class="set-pill" id="set_badge_{{ s.id }}">
+                                                <span class="fw-bold text-success">#{{ s.set_number }}</span>: 
+                                                <span class="fw-semibold ms-1">{{ s.reps_or_seconds_done }} {{ unit }}</span>
+                                                {% if s.difficulty_note %}
+                                                    <span class="text-secondary small ms-1">({{ s.difficulty_note }})</span>
+                                                {% endif %}
+                                                <button type="button" class="delete-set-btn" onclick="deleteLoggedSet({{ s.id }}, '{{ ex_uid }}')" title="Remove this set">
+                                                    <i class="bi bi-x"></i>
+                                                </button>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+
+                                    <!-- Active Set Logging Form (Big Mobile Tap Targets) -->
+                                    <div class="bg-dark-subtle p-2 p-sm-3 rounded-3 border border-secondary-subtle">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="small fw-bold text-uppercase text-secondary">
+                                                Log Set <span id="next_set_label_{{ ex_uid }}">#{{ item.next_set_number }}</span>
+                                            </span>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <span class="small text-secondary me-1">Rest:</span>
+                                                <select id="rest_{{ ex_uid }}" class="form-select form-select-sm bg-dark border-secondary text-light py-0" style="width: 85px;">
+                                                    <option value="45">45s</option>
+                                                    <option value="60" selected>60s</option>
+                                                    <option value="90">90s</option>
+                                                    <option value="120">120s</option>
+                                                    <option value="180">180s</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-2 align-items-center">
+                                            <!-- Reps / Time Stepper -->
+                                            <div class="col-12 col-md-5">
+                                                <div class="d-flex align-items-center gap-1">
+                                                    <button type="button" class="btn btn-secondary stepper-btn btn-step-minus" data-target="val_{{ ex_uid }}">
+                                                        <i class="bi bi-dash"></i>
+                                                    </button>
+                                                    <input type="number" id="val_{{ ex_uid }}" 
+                                                           class="form-control stepper-input flex-grow-1" 
+                                                           value="{{ item.target_reps_or_seconds }}" 
+                                                           min="0" max="999" step="1">
+                                                    <button type="button" class="btn btn-secondary stepper-btn btn-step-plus" data-target="val_{{ ex_uid }}">
+                                                        <i class="bi bi-plus"></i>
+                                                    </button>
+                                                    <span class="small text-secondary fw-semibold ms-1" style="min-width: 40px;">
+                                                        {{ unit }}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Difficulty / Load Note with Quick Buttons -->
+                                            <div class="col-12 col-md-4">
+                                                <input type="text" id="diff_{{ ex_uid }}" class="form-control form-control-sm bg-dark border-secondary text-light mb-1" placeholder="Note: e.g. +5kg, Purple Band, Strict">
+                                                <div class="d-flex gap-1 flex-wrap">
+                                                    <button type="button" class="quick-diff-btn" onclick="setDifficultyTag('diff_{{ ex_uid }}', 'Bodyweight')">BW</button>
+                                                    <button type="button" class="quick-diff-btn" onclick="setDifficultyTag('diff_{{ ex_uid }}', '+5kg')">+5kg</button>
+                                                    <button type="button" class="quick-diff-btn" onclick="setDifficultyTag('diff_{{ ex_uid }}', '+10kg')">+10kg</button>
+                                                    <button type="button" class="quick-diff-btn" onclick="setDifficultyTag('diff_{{ ex_uid }}', 'Purple Band')">Band</button>
+                                                    <button type="button" class="quick-diff-btn" onclick="setDifficultyTag('diff_{{ ex_uid }}', 'Strict Form')">Strict</button>
+                                                </div>
+                                            </div>
+
+                                            <!-- Big Action Log Set Button -->
+                                            <div class="col-12 col-md-3">
+                                                <button type="button" 
+                                                        class="btn btn-success w-100 fw-bold py-2 shadow-sm d-flex align-items-center justify-content-center gap-2" 
+                                                        onclick="submitSet({{ session.id }}, {{ ex.id }}, '{{ key }}', '{{ ex_uid }}', '{{ unit }}')">
+                                                    <i class="bi bi-check2-circle fs-5"></i>
+                                                    <span>LOG SET</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4 text-secondary">
+                            <p class="mb-2">No movements assigned to this section.</p>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openAddExerciseForSection('{{ key }}')">
+                                <i class="bi bi-plus-lg me-1"></i> Add Movement Here
+                            </button>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+
+</div>
+
+<!-- Finish Session Modal -->
+<div class="modal fade" id="finishSessionModal" tabindex="-1" aria-labelledby="finishSessionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark border border-secondary">
+            <form action="{{ url_for('session_finish', session_id=session.id) }}" method="POST">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title" id="finishSessionModalLabel">
+                        <i class="bi bi-trophy text-warning me-2"></i>Finish Workout
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-light">You've logged sets across your workout. Complete and archive this session?</p>
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary">Session Reflection / Notes (optional)</label>
+                        <textarea name="notes" class="form-control bg-dark-subtle border-secondary text-light" rows="3" placeholder="Felt strong on dips, pull-ups felt heavy..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Logging</button>
+                    <button type="submit" class="btn btn-success fw-bold px-4">Complete Workout</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Movement to Live Session Modal -->
+<div class="modal fade" id="addExerciseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark border border-secondary">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title"><i class="bi bi-plus-circle text-success me-2"></i>Add Movement to Session</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small text-secondary">Phase</label>
+                    <select id="modalAddSection" class="form-select bg-dark-subtle border-secondary text-light">
+                        <option value="warmup">1. Warmup</option>
+                        <option value="main" selected>2. Main Workout</option>
+                        <option value="finisher">3. Finisher</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-secondary">Select Movement</label>
+                    <select id="modalAddExerciseSelect" class="form-select bg-dark-subtle border-secondary text-light">
+                        {% for ex in all_exercises %}
+                            <option value="{{ ex.id }}" data-name="{{ ex.name }}" data-type="{{ ex.type }}">{{ ex.name }} ({{ ex.muscle_group }} - {{ ex.type }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small text-secondary">Target Sets</label>
+                        <input type="number" id="modalAddSets" class="form-control bg-dark-subtle border-secondary text-light text-center" value="3" min="1">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-secondary">Target Reps / Secs</label>
+                        <input type="number" id="modalAddReps" class="form-control bg-dark-subtle border-secondary text-light text-center" value="10" min="1">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success fw-bold" onclick="addExerciseToLiveSession()">Add Movement</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Keep live elapsed time
+const startTime = new Date("{{ session.date.isoformat() }}");
+function updateDuration() {
+    const now = new Date();
+    const elapsedSecs = Math.floor((now - startTime) / 1000);
+    const mins = Math.floor(elapsedSecs / 60);
+    const secs = elapsedSecs % 60;
+    const durEl = document.getElementById('sessionDuration');
+    if (durEl) {
+        durEl.textContent = `${mins}m ${secs}s elapsed`;
+    }
+}
+setInterval(updateDuration, 1000);
+updateDuration();
+
+function setDifficultyTag(inputId, text) {
+    const input = document.getElementById(inputId);
+    if (input) {
+        input.value = text;
+    }
+}
+
+function openAddExerciseForSection(sec) {
+    document.getElementById('modalAddSection').value = sec;
+    const modal = new bootstrap.Modal(document.getElementById('addExerciseModal'));
+    modal.show();
+}
+
+function addExerciseToLiveSession() {
+    // Reload page to reflect newly added movements or reload with query param
+    // But since it's instant, let's create a dummy set or simply refresh
+    const sec = document.getElementById('modalAddSection').value;
+    const exSelect = document.getElementById('modalAddExerciseSelect');
+    const exId = exSelect.value;
+    const reps = document.getElementById('modalAddReps').value;
+
+    // Log a set of 0 or target to initialize this exercise in the session
+    fetch("{{ url_for('session_log_set', session_id=session.id) }}", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            exercise_id: exId,
+            section: sec,
+            set_number: 1,
+            reps_or_seconds_done: parseInt(reps, 10),
+            difficulty_note: 'Warmup / Init',
+            rest_seconds: 60
+        })
+    }).then(res => res.json()).then(data => {
+        window.location.reload();
+    });
+}
+
+// AJAX Set Logging
+async function submitSet(sessionId, exerciseId, section, exUid, unit) {
+    const valInput = document.getElementById(`val_${exUid}`);
+    const diffInput = document.getElementById(`diff_${exUid}`);
+    const restSelect = document.getElementById(`rest_${exUid}`);
+    const setsList = document.getElementById(`sets_list_${exUid}`);
+    const nextSetLabel = document.getElementById(`next_set_label_${exUid}`);
+
+    const repsDone = parseInt(valInput.value || '0', 10);
+    const diffNote = diffInput.value.trim();
+    const restSecs = parseInt(restSelect.value || '60', 10);
+
+    const payload = {
+        exercise_id: exerciseId,
+        section: section,
+        reps_or_seconds_done: repsDone,
+        difficulty_note: diffNote,
+        rest_seconds: restSecs
+    };
+
+    try {
+        const response = await fetch(`/session/${sessionId}/set`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            const setObj = data.set;
+            
+            // Append badge to logged sets container
+            const pill = document.createElement('div');
+            pill.className = 'set-pill';
+            pill.id = `set_badge_${setObj.id}`;
+            pill.innerHTML = `
+                <span class="fw-bold text-success">#${setObj.set_number}</span>: 
+                <span class="fw-semibold ms-1">${setObj.reps_or_seconds_done} ${unit}</span>
+                ${setObj.difficulty_note ? `<span class="text-secondary small ms-1">(${setObj.difficulty_note})</span>` : ''}
+                <button type="button" class="delete-set-btn" onclick="deleteLoggedSet(${setObj.id}, '${exUid}')" title="Remove this set">
+                    <i class="bi bi-x"></i>
+                </button>
+            `;
+            setsList.appendChild(pill);
+
+            // Update next set number
+            if (nextSetLabel) {
+                nextSetLabel.textContent = `#${setObj.set_number + 1}`;
+            }
+
+            // Trigger rest timer!
+            if (window.workoutTimer) {
+                window.workoutTimer.start(restSecs);
+            }
+        } else {
+            alert('Failed to log set: ' + (data.error || 'Unknown error'));
+        }
+    } catch (err) {
+        alert('Network error while logging set: ' + err.message);
+    }
+}
+
+// Delete Logged Set
+async function deleteLoggedSet(setId, exUid) {
+    if (!confirm('Remove this logged set?')) return;
+
+    try {
+        const res = await fetch(`/session/{{ session.id }}/set/${setId}/delete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.success) {
+            const badge = document.getElementById(`set_badge_${setId}`);
+            if (badge) badge.remove();
+        }
+    } catch (e) {
+        alert('Could not delete set: ' + e.message);
+    }
+}
+</script>
+{% endblock %}

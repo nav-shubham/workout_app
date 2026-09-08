@@ -1,0 +1,214 @@
+/* Custom Athletic Styling for BarCraft Calisthenics Tracker */
+
+:root {
+    --bg-main: #121417;
+    --bg-card: #1a1d22;
+    --bg-card-subtle: #22262d;
+    --border-color: #2c323c;
+    --accent-green: #10b981;
+    --accent-blue: #3b82f6;
+    --accent-orange: #f59e0b;
+    --accent-red: #ef4444;
+    --accent-purple: #8b5cf6;
+}
+
+body {
+    background-color: var(--bg-main) !important;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #e2e8f0;
+    padding-bottom: 70px; /* Space for sticky timer bar */
+}
+
+/* Navbar */
+.navbar {
+    background-color: #16191e !important;
+    border-color: var(--border-color) !important;
+}
+
+.navbar-brand {
+    letter-spacing: 0.05em;
+    font-size: 1.25rem;
+}
+
+/* Cards */
+.card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.card-header {
+    background-color: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid var(--border-color);
+}
+
+/* Section Colors */
+.badge-warmup {
+    background-color: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.badge-main {
+    background-color: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.badge-finisher {
+    background-color: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.card-section-warmup {
+    border-left: 4px solid var(--accent-orange) !important;
+}
+
+.card-section-main {
+    border-left: 4px solid var(--accent-green) !important;
+}
+
+.card-section-finisher {
+    border-left: 4px solid var(--accent-red) !important;
+}
+
+/* Stat Widgets */
+.stat-box {
+    background-color: var(--bg-card-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1rem;
+    transition: transform 0.15s ease-in-out;
+}
+
+.stat-box:hover {
+    transform: translateY(-2px);
+}
+
+.streak-flame {
+    color: #f59e0b;
+    filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.6));
+}
+
+/* Exercise rows in session logger */
+.exercise-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    margin-bottom: 1rem;
+}
+
+.exercise-card.completed {
+    border-color: rgba(16, 185, 129, 0.4);
+    opacity: 0.95;
+}
+
+.logged-set-badge {
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 6px;
+    padding: 0.35rem 0.6rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+}
+
+/* Numeric stepper for mobile touch */
+.stepper-btn {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    border-radius: 8px;
+    user-select: none;
+}
+
+.stepper-input {
+    width: 80px;
+    height: 44px;
+    font-size: 1.3rem;
+    font-weight: 700;
+    text-align: center;
+    background-color: #101216 !important;
+    border: 1px solid var(--border-color);
+    color: #fff !important;
+    border-radius: 8px;
+}
+
+/* Rest Timer Floating Bar */
+.timer-floating-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: #1a1e26;
+    border-top: 2px solid var(--accent-orange);
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.5);
+    z-index: 1040;
+    animation: slideUp 0.25s ease-out;
+}
+
+@keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+
+.pulse-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    background-color: var(--accent-orange);
+    border-radius: 50%;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+    }
+    70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+    }
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+    }
+}
+
+/* Progression Prompt callout */
+.progression-callout {
+    background-color: rgba(59, 130, 246, 0.1);
+    border: 1px dashed rgba(59, 130, 246, 0.4);
+    border-radius: 6px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8rem;
+    color: #93c5fd;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* Week plan grid */
+.week-grid-row {
+    border-bottom: 1px solid var(--border-color);
+    padding: 0.75rem 0;
+    transition: background-color 0.15s;
+}
+
+.week-grid-row:hover {
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.week-grid-row.is-today {
+    background-color: rgba(16, 185, 129, 0.07);
+    border-left: 3px solid var(--accent-green);
+    padding-left: 0.5rem;
+}

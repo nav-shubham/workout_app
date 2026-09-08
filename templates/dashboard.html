@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — BarCraft Calisthenics{% endblock %}
+
+{% block content %}
+<!-- Welcome & Quick Stats Bar -->
+<div class="row g-3 mb-4">
+    <!-- Streak Card -->
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-secondary-subtle">
+            <div class="card-body p-3 d-flex align-items-center gap-3">
+                <i class="bi bi-fire fs-1 streak-flame"></i>
+                <div>
+                    <span class="text-secondary small text-uppercase fw-semibold d-block">Streak</span>
+                    <h3 class="fw-bold mb-0 text-light">{{ streak }} <span class="fs-6 fw-normal text-secondary">days</span></h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Sessions Card -->
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-secondary-subtle">
+            <div class="card-body p-3 d-flex align-items-center gap-3">
+                <i class="bi bi-trophy fs-1 text-warning"></i>
+                <div>
+                    <span class="text-secondary small text-uppercase fw-semibold d-block">Workouts</span>
+                    <h3 class="fw-bold mb-0 text-light">{{ total_workouts }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bodyweight Card -->
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-secondary-subtle">
+            <div class="card-body p-3 d-flex align-items-center gap-3">
+                <i class="bi bi-speedometer fs-1 text-info"></i>
+                <div>
+                    <span class="text-secondary small text-uppercase fw-semibold d-block">Bodyweight</span>
+                    <h3 class="fw-bold mb-0 text-light">
+                        {% if latest_bw %}
+                            {{ latest_bw.weight_kg }} <span class="fs-6 fw-normal text-secondary">kg</span>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </h3>
+                    {% if bw_diff is not none %}
+                        <small class="{% if bw_diff > 0 %}text-warning{% elif bw_diff < 0 %}text-info{% else %}text-secondary{% endif %}">
+                            {{ '+' if bw_diff > 0 else '' }}{{ bw_diff }} kg vs last
+                        </small>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Split Day / Status -->
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-secondary-subtle">
+            <div class="card-body p-3 d-flex align-items-center gap-3">
+                <i class="bi bi-calendar-check fs-1 text-success"></i>
+                <div>
+                    <span class="text-secondary small text-uppercase fw-semibold d-block">{{ weekday_name }}</span>
+                    <h6 class="fw-bold mb-0 text-light">
+                        {% if assigned_template %}
+                            {{ assigned_template.name|truncate(16) }}
+                        {% else %}
+                            Rest Day
+                        {% endif %}
+                    </h6>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Weekly Schedule Mini Strip -->
+<div class="card mb-4 border-secondary-subtle shadow-sm">
+    <div class="card-body p-2 px-3">
+        <div class="d-flex align-items-center justify-content-between flex-nowrap overflow-x-auto gap-2 py-1">
+            {% for item in week_schedule %}
+                <div class="text-center p-2 rounded-2 flex-grow-1 {% if item.is_today %}bg-success-subtle border border-success-subtle{% else %}bg-dark-subtle border border-secondary-subtle{% endif %}" style="min-width: 90px;">
+                    <span class="small d-block fw-bold {% if item.is_today %}text-success{% else %}text-secondary{% endif %}">
+                        {{ item.short }}
+                    </span>
+                    <span class="small fw-semibold text-truncate d-block" style="font-size: 0.75rem;">
+                        {% if item.template %}
+                            {{ item.template.name|truncate(12) }}
+                        {% else %}
+                            💤 Rest
+                        {% endif %}
+                    </span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Active Session Alert Banner (if user navigated away during a workout) -->
+{% if active_session %}
+    <div class="alert alert-warning border-warning d-flex justify-content-between align-items-center mb-4 shadow-sm">
+        <div class="d-flex align-items-center gap-2">
+            <span class="spinner-grow spinner-grow-sm text-warning" role="status"></span>
+            <strong>Workout in progress!</strong> You have an active session started at {{ active_session.date.strftime("%H:%M") }}.
+        </div>
+        <a href="{{ url_for('session_log', session_id=active_session.id) }}" class="btn btn-warning btn-sm fw-bold px-3">
+            <i class="bi bi-arrow-right-circle me-1"></i> Return to Live Session
+        </a>
+    </div>
+{% endif %}
+
+<!-- Main Section: Today's Focus -->
+<div class="row g-4">
+    <div class="col-lg-8">
+        
+        {% if assigned_template %}
+            <!-- Assigned Workout Template Card -->
+            {% set sections = assigned_template.exercises_by_section() %}
+            <div class="card border-secondary-subtle shadow-sm mb-4">
+                <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">TODAY'S PLAN</span>
+                            <h4 class="fw-bold mb-0 text-light">{{ assigned_template.name }}</h4>
+                        </div>
+                        {% if assigned_template.notes %}
+                            <small class="text-secondary d-block mt-1">{{ assigned_template.notes }}</small>
+                        {% endif %}
+                    </div>
+                    <div>
+                        {% if completed_today %}
+                            <span class="badge bg-success-subtle text-success fs-6 py-2 px-3 border border-success-subtle">
+                                <i class="bi bi-check2-all me-1"></i> Workout Logged Today
+                            </span>
+                        {% elif active_session %}
+                            <a href="{{ url_for('session_log', session_id=active_session.id) }}" class="btn btn-warning fw-bold px-4">
+                                <i class="bi bi-play-fill me-1"></i> Resume Session
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('session_new', template_id=assigned_template.id) }}" class="btn btn-success fw-bold px-4 shadow">
+                                <i class="bi bi-play-fill me-1"></i> Start Workout
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="card-body p-3">
+                    <div class="row g-3">
+                        <!-- 1. Warmup Breakdown -->
+                        <div class="col-md-4">
+                            <div class="p-3 rounded-3 bg-dark-subtle border border-secondary-subtle h-100 card-section-warmup">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="badge badge-warmup text-uppercase fw-bold"><i class="bi bi-fire me-1"></i>Warmup</span>
+                                    <small class="text-secondary">{{ sections.warmup|length }} items</small>
+                                </div>
+                                <ul class="list-unstyled mb-0 small">
+                                    {% for item in sections.warmup %}
+                                        <li class="py-1 border-bottom border-secondary-subtle d-flex justify-content-between">
+                                            <span>{{ item.exercise.name }}</span>
+                                            <span class="text-warning-emphasis fw-semibold">{{ item.target_sets }}×{{ item.target_reps_or_seconds }}</span>
+                                        </li>
+                                    {% else %}
+                                        <li class="text-secondary fst-italic">None defined</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- 2. Main Breakdown -->
+                        <div class="col-md-4">
+                            <div class="p-3 rounded-3 bg-dark-subtle border border-secondary-subtle h-100 card-section-main">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="badge badge-main text-uppercase fw-bold"><i class="bi bi-lightning-charge me-1"></i>Main Phase</span>
+                                    <small class="text-secondary">{{ sections.main|length }} items</small>
+                                </div>
+                                <ul class="list-unstyled mb-0 small">
+                                    {% for item in sections.main %}
+                                        <li class="py-1 border-bottom border-secondary-subtle d-flex justify-content-between">
+                                            <span>{{ item.exercise.name }}</span>
+                                            <span class="text-success fw-semibold">{{ item.target_sets }}×{{ item.target_reps_or_seconds }}</span>
+                                        </li>
+                                    {% else %}
+                                        <li class="text-secondary fst-italic">None defined</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- 3. Finisher Breakdown -->
+                        <div class="col-md-4">
+                            <div class="p-3 rounded-3 bg-dark-subtle border border-secondary-subtle h-100 card-section-finisher">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="badge badge-finisher text-uppercase fw-bold"><i class="bi bi-flag me-1"></i>Finisher</span>
+                                    <small class="text-secondary">{{ sections.finisher|length }} items</small>
+                                </div>
+                                <ul class="list-unstyled mb-0 small">
+                                    {% for item in sections.finisher %}
+                                        <li class="py-1 border-bottom border-secondary-subtle d-flex justify-content-between">
+                                            <span>{{ item.exercise.name }}</span>
+                                            <span class="text-danger-emphasis fw-semibold">{{ item.target_sets }}×{{ item.target_reps_or_seconds }}</span>
+                                        </li>
+                                    {% else %}
+                                        <li class="text-secondary fst-italic">None defined</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        {% else %}
+            <!-- Rest Day Card -->
+            <div class="card border-secondary-subtle shadow-sm mb-4 text-center py-5 px-3">
+                <div class="card-body">
+                    <span class="display-3 d-block mb-3">🛌</span>
+                    <h3 class="fw-bold text-light mb-2">Rest & Recovery Day</h3>
+                    <p class="text-secondary max-w-md mx-auto mb-4" style="max-width: 480px;">
+                        According to your weekly schedule, today is set aside for muscle recovery, tendon repair, and mobility work.
+                    </p>
+                    <div class="d-flex justify-content-center gap-3 flex-wrap">
+                        <a href="{{ url_for('session_new', template_id='freestyle') }}" class="btn btn-outline-light fw-semibold px-4">
+                            <i class="bi bi-pencil-square me-1"></i> Log Freestyle Workout Anyway
+                        </a>
+                        <div class="dropdown">
+                            <button class="btn btn-outline-success dropdown-toggle fw-semibold px-4" type="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-play-fill me-1"></i> Pick a Template
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-dark">
+                                {% for t in all_templates %}
+                                    <li>
+                                        <a class="dropdown-item" href="{{ url_for('session_new', template_id=t.id) }}">
+                                            {{ t.name }}
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+
+    </div>
+
+    <!-- Right Column: Quick Bodyweight Chart & Actions -->
+    <div class="col-lg-4">
+        
+        <!-- Bodyweight Trend Mini-Widget -->
+        <div class="card border-secondary-subtle shadow-sm mb-4">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-light"><i class="bi bi-speedometer text-info me-2"></i>Bodyweight Trend</span>
+                <button class="btn btn-sm btn-outline-light py-0 px-2" data-bs-toggle="modal" data-bs-target="#quickWeightModal">
+                    + Log
+                </button>
+            </div>
+            <div class="card-body p-3">
+                {% if recent_bws %}
+                    <div style="position: relative; height: 160px; width: 100%;">
+                        <canvas id="dashboardBwSparkline"></canvas>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-2 small text-secondary">
+                        <span>Latest: <strong class="text-light">{{ latest_bw.weight_kg }} kg</strong></span>
+                        <span>{{ latest_bw.date.strftime("%b %d") }}</span>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4 text-secondary small">
+                        <p class="mb-2">No weight logged yet.</p>
+                        <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#quickWeightModal">
+                            Log First Entry
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Quick Links Card -->
+        <div class="card border-secondary-subtle shadow-sm">
+            <div class="card-header py-3">
+                <span class="fw-bold text-light"><i class="bi bi-lightning text-warning me-2"></i>Quick Actions</span>
+            </div>
+            <div class="list-group list-group-flush bg-transparent">
+                <a href="{{ url_for('week_plan') }}" class="list-group-item list-group-item-action bg-transparent text-light border-secondary-subtle d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <strong class="d-block">Edit Week Schedule</strong>
+                        <small class="text-secondary">Customize your standing Mon–Sun split</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-secondary"></i>
+                </a>
+                <a href="{{ url_for('templates_list') }}" class="list-group-item list-group-item-action bg-transparent text-light border-secondary-subtle d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <strong class="d-block">Manage Templates</strong>
+                        <small class="text-secondary">Edit warmup/main/finisher exercises</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-secondary"></i>
+                </a>
+                <a href="{{ url_for('library') }}" class="list-group-item list-group-item-action bg-transparent text-light border-secondary-subtle d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <strong class="d-block">Exercise Library</strong>
+                        <small class="text-secondary">Add custom calisthenics progressions</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-secondary"></i>
+                </a>
+                <a href="{{ url_for('progress') }}" class="list-group-item list-group-item-action bg-transparent text-light border-secondary-subtle d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <strong class="d-block">View Progression Charts</strong>
+                        <small class="text-secondary">Track rep records and volume over time</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-secondary"></i>
+                </a>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if recent_bws %}
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    const dates = [{% for b in recent_bws %}"{{ b.date.strftime('%m/%d') }}",{% endfor %}];
+    const weights = [{% for b in recent_bws %}{{ b.weight_kg }},{% endfor %}];
+
+    const ctx = document.getElementById('dashboardBwSparkline').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [{
+                data: weights,
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: {
+                    ticks: { color: '#64748b', font: { size: 10 } },
+                    grid: { display: false }
+                },
+                y: {
+                    ticks: { color: '#64748b', font: { size: 10 } },
+                    grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

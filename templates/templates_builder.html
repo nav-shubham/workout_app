@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}{% if template %}Edit {{ template.name }}{% else %}New Workout Template{% endif %} — BarCraft{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <a href="{{ url_for('templates_list') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Back to Templates
+        </a>
+        <button id="saveTemplateBtn" class="btn btn-success fw-bold px-4">
+            <i class="bi bi-floppy me-1"></i> Save Template
+        </button>
+    </div>
+    <h2 class="fw-bold mb-1">
+        {% if template %}
+            <i class="bi bi-pencil-square text-warning me-2"></i>Edit Template
+        {% else %}
+            <i class="bi bi-plus-circle text-success me-2"></i>Create Workout Template
+        {% endif %}
+    </h2>
+    <p class="text-secondary mb-0">Define exercise targets across Warmup, Main, and Finisher phases</p>
+</div>
+
+<!-- Template Basic Info -->
+<div class="card mb-4 border-secondary-subtle">
+    <div class="card-body p-3">
+        <input type="hidden" id="templateId" value="{{ template.id if template else '' }}">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small text-secondary fw-semibold">Template Name <span class="text-danger">*</span></label>
+                <input type="text" id="templateName" class="form-control bg-dark-subtle border-secondary text-light fw-bold" placeholder="e.g. Full Body A (Pull & Dip Focus)" value="{{ template.name if template else '' }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-secondary fw-semibold">Notes / Objectives (Optional)</label>
+                <input type="text" id="templateNotes" class="form-control bg-dark-subtle border-secondary text-light" placeholder="e.g. Focus on vertical pulling volume and core stability" value="{{ template.notes if template else '' }}">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Three Collapsible Sections: Warmup / Main / Finisher -->
+<div class="accordion mb-4" id="templateSectionsAccordion">
+
+    <!-- 1. Warmup Section -->
+    <div class="accordion-item bg-dark border border-secondary mb-3 rounded-3 overflow-hidden">
+        <h2 class="accordion-header" id="headingWarmup">
+            <button class="accordion-button bg-dark-subtle text-light fw-bold d-flex align-items-center justify-content-between" type="button" data-bs-toggle="collapse" data-bs-target="#collapseWarmup" aria-expanded="true">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge badge-warmup text-uppercase"><i class="bi bi-fire me-1"></i>1. Warmup Phase</span>
+                    <span class="text-secondary small fw-normal">(Joint prep, bands, light activation)</span>
+                </div>
+            </button>
+        </h2>
+        <div id="collapseWarmup" class="accordion-collapse collapse show" aria-labelledby="headingWarmup">
+            <div class="accordion-body p-3 card-section-warmup">
+                <div id="sectionList_warmup" class="d-flex flex-column gap-2 mb-3">
+                    <!-- Dynamic Exercise Items Injected Here -->
+                </div>
+                <button type="button" class="btn btn-outline-warning btn-sm fw-semibold" onclick="addExerciseRow('warmup')">
+                    <i class="bi bi-plus-lg me-1"></i> Add Warmup Movement
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Main Workout Section -->
+    <div class="accordion-item bg-dark border border-secondary mb-3 rounded-3 overflow-hidden">
+        <h2 class="accordion-header" id="headingMain">
+            <button class="accordion-button bg-dark-subtle text-light fw-bold d-flex align-items-center justify-content-between" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMain" aria-expanded="true">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge badge-main text-uppercase"><i class="bi bi-lightning-charge me-1"></i>2. Main Workout Phase</span>
+                    <span class="text-secondary small fw-normal">(Compound strength, progressions)</span>
+                </div>
+            </button>
+        </h2>
+        <div id="collapseMain" class="accordion-collapse collapse show" aria-labelledby="headingMain">
+            <div class="accordion-body p-3 card-section-main">
+                <div id="sectionList_main" class="d-flex flex-column gap-2 mb-3">
+                    <!-- Dynamic Exercise Items Injected Here -->
+                </div>
+                <button type="button" class="btn btn-outline-success btn-sm fw-semibold" onclick="addExerciseRow('main')">
+                    <i class="bi bi-plus-lg me-1"></i> Add Main Movement
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Finisher Section -->
+    <div class="accordion-item bg-dark border border-secondary mb-3 rounded-3 overflow-hidden">
+        <h2 class="accordion-header" id="headingFinisher">
+            <button class="accordion-button bg-dark-subtle text-light fw-bold d-flex align-items-center justify-content-between" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFinisher" aria-expanded="true">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge badge-finisher text-uppercase"><i class="bi bi-flag me-1"></i>3. Finisher Phase</span>
+                    <span class="text-secondary small fw-normal">(Core burns, grip, burnout sets)</span>
+                </div>
+            </button>
+        </h2>
+        <div id="collapseFinisher" class="accordion-collapse collapse show" aria-labelledby="headingFinisher">
+            <div class="accordion-body p-3 card-section-finisher">
+                <div id="sectionList_finisher" class="d-flex flex-column gap-2 mb-3">
+                    <!-- Dynamic Exercise Items Injected Here -->
+                </div>
+                <button type="button" class="btn btn-outline-danger btn-sm fw-semibold" onclick="addExerciseRow('finisher')">
+                    <i class="bi bi-plus-lg me-1"></i> Add Finisher Movement
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="d-flex justify-content-end mb-5">
+    <button id="saveTemplateBottomBtn" class="btn btn-success fw-bold px-5 py-2">
+        <i class="bi bi-floppy me-1"></i> Save Workout Template
+    </button>
+</div>
+
+<!-- Exercise Selector Options (Hidden Data) -->
+<template id="exerciseOptionsTemplate">
+    {% for ex in exercises %}
+        <option value="{{ ex.id }}" data-type="{{ ex.type }}">{{ ex.name }} ({{ ex.muscle_group or 'General' }} - {{ ex.type }})</option>
+    {% endfor %}
+</template>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Available exercises list
+const exerciseOptionsHTML = document.getElementById('exerciseOptionsTemplate').innerHTML;
+
+// Existing data if editing
+const initialData = {
+    warmup: [],
+    main: [],
+    finisher: []
+};
+
+{% if template %}
+    {% for item in template.exercises %}
+        initialData["{{ item.section }}"].push({
+            exercise_id: {{ item.exercise_id }},
+            target_sets: {{ item.target_sets }},
+            target_reps_or_seconds: {{ item.target_reps_or_seconds }}
+        });
+    {% endfor %}
+{% endif %}
+
+function createExerciseRowHTML(section, exId = '', sets = 3, repsOrSecs = 10) {
+    const rowId = 'item_' + Math.random().toString(36).substr(2, 9);
+    return `
+        <div class="card bg-dark-subtle border-secondary p-2 exercise-builder-row" id="${rowId}" data-section="${section}">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-5">
+                    <label class="form-label small text-secondary d-md-none">Exercise</label>
+                    <select class="form-select form-select-sm bg-dark border-secondary text-light ex-select" required>
+                        <option value="">-- Choose Exercise --</option>
+                        ${exerciseOptionsHTML}
+                    </select>
+                </div>
+                <div class="col-5 col-md-2">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark border-secondary text-secondary">Sets</span>
+                        <input type="number" class="form-control bg-dark border-secondary text-light target-sets text-center" min="1" max="20" value="${sets}" required>
+                    </div>
+                </div>
+                <div class="col-5 col-md-3">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-dark border-secondary text-secondary">Target</span>
+                        <input type="number" class="form-control bg-dark border-secondary text-light target-reps text-center" min="1" max="999" value="${repsOrSecs}" required>
+                        <span class="input-group-text bg-dark border-secondary text-secondary">reps/s</span>
+                    </div>
+                </div>
+                <div class="col-2 col-md-2 d-flex justify-content-end gap-1">
+                    <button type="button" class="btn btn-outline-secondary btn-sm p-1 px-2" title="Move Up" onclick="moveRow('${rowId}', -1)">
+                        <i class="bi bi-chevron-up"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm p-1 px-2" title="Move Down" onclick="moveRow('${rowId}', 1)">
+                        <i class="bi bi-chevron-down"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm p-1 px-2" title="Remove" onclick="removeRow('${rowId}')">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function addExerciseRow(section, exId = '', sets = 3, repsOrSecs = 10) {
+    const container = document.getElementById(`sectionList_${section}`);
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = createExerciseRowHTML(section, exId, sets, repsOrSecs);
+    const newElement = tempDiv.firstElementChild;
+    container.appendChild(newElement);
+
+    if (exId) {
+        const select = newElement.querySelector('.ex-select');
+        if (select) select.value = exId;
+    }
+}
+
+function removeRow(rowId) {
+    const el = document.getElementById(rowId);
+    if (el) el.remove();
+}
+
+function moveRow(rowId, direction) {
+    const el = document.getElementById(rowId);
+    if (!el) return;
+    if (direction === -1 && el.previousElementSibling) {
+        el.parentNode.insertBefore(el, el.previousElementSibling);
+    } else if (direction === 1 && el.nextElementSibling) {
+        el.parentNode.insertBefore(el.nextElementSibling, el);
+    }
+}
+
+// Populate initial data or add default placeholder row if new
+window.addEventListener('DOMContentLoaded', () => {
+    ['warmup', 'main', 'finisher'].forEach(sec => {
+        if (initialData[sec] && initialData[sec].length > 0) {
+            initialData[sec].forEach(item => {
+                addExerciseRow(sec, item.exercise_id, item.target_sets, item.target_reps_or_seconds);
+            });
+        }
+    });
+
+    // If completely new template, pre-add one empty row to each section for quick start
+    if (!document.getElementById('templateId').value) {
+        if (document.getElementById('sectionList_warmup').children.length === 0) addExerciseRow('warmup');
+        if (document.getElementById('sectionList_main').children.length === 0) addExerciseRow('main');
+        if (document.getElementById('sectionList_finisher').children.length === 0) addExerciseRow('finisher');
+    }
+});
+
+// Save logic
+async function submitTemplate() {
+    const templateId = document.getElementById('templateId').value;
+    const name = document.getElementById('templateName').value.trim();
+    const notes = document.getElementById('templateNotes').value.trim();
+
+    if (!name) {
+        alert('Please enter a template name.');
+        document.getElementById('templateName').focus();
+        return;
+    }
+
+    const exercises = [];
+    const sections = ['warmup', 'main', 'finisher'];
+
+    for (let sec of sections) {
+        const container = document.getElementById(`sectionList_${sec}`);
+        const rows = container.querySelectorAll('.exercise-builder-row');
+        let order = 0;
+        for (let row of rows) {
+            const exSelect = row.querySelector('.ex-select');
+            const targetSets = row.querySelector('.target-sets');
+            const targetReps = row.querySelector('.target-reps');
+
+            if (exSelect && exSelect.value) {
+                exercises.push({
+                    exercise_id: parseInt(exSelect.value, 10),
+                    section: sec,
+                    target_sets: parseInt(targetSets.value || '3', 10),
+                    target_reps_or_seconds: parseInt(targetReps.value || '10', 10),
+                    order_index: order++
+                });
+            }
+        }
+    }
+
+    if (exercises.length === 0) {
+        alert('Please select at least one exercise for your workout template.');
+        return;
+    }
+
+    const payload = {
+        id: templateId || null,
+        name: name,
+        notes: notes,
+        exercises: exercises
+    };
+
+    try {
+        const res = await fetch("{{ url_for('template_save') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const result = await res.json();
+        if (result.success) {
+            window.location.href = result.redirect_url || "{{ url_for('templates_list') }}";
+        } else {
+            alert('Error: ' + (result.error || 'Failed to save template.'));
+        }
+    } catch (err) {
+        alert('An error occurred while saving the template: ' + err.message);
+    }
+}
+
+document.getElementById('saveTemplateBtn').addEventListener('click', submitTemplate);
+document.getElementById('saveTemplateBottomBtn').addEventListener('click', submitTemplate);
+</script>
+{% endblock %}
